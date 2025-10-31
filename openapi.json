@@ -1,0 +1,388 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Pismo Account and Transactions API",
+    "description": "A REST API for managing customer accounts and transactions with thread-safe in-memory storage.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Local development server"
+    }
+  ],
+  "paths": {
+    "/accounts": {
+      "post": {
+        "summary": "Create a new account",
+        "description": "Creates a new account with a unique document number.",
+        "operationId": "createAccount",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["document_number"],
+                "properties": {
+                  "document_number": {
+                    "type": "string",
+                    "description": "Unique document number identifying the account owner",
+                    "example": "12345678900"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account successfully created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "account_id": 1,
+                  "document_number": "12345678900"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or missing document_number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "document_number is required"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Document number already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "document number already exists"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "internal server error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{accountId}": {
+      "get": {
+        "summary": "Get account by ID",
+        "description": "Retrieves an account by its unique identifier.",
+        "operationId": "getAccount",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "description": "The unique account identifier",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "example": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account found and returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "account_id": 1,
+                  "document_number": "12345678900"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid account ID format",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "invalid account id"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "account not found"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "internal server error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transactions": {
+      "post": {
+        "summary": "Create a new transaction",
+        "description": "Creates a new transaction for an account. Amounts are automatically normalised based on operation type. Debt operations (1, 2, 3) are stored as negative, whilst payment operations (4) are stored as positive.",
+        "operationId": "createTransaction",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["account_id", "operation_type_id", "amount"],
+                "properties": {
+                  "account_id": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "The account identifier",
+                    "example": 1
+                  },
+                  "operation_type_id": {
+                    "type": "integer",
+                    "description": "The type of operation (1=Purchase, 2=Installment Purchase, 3=Withdrawal, 4=Payment)",
+                    "enum": [1, 2, 3, 4],
+                    "example": 1
+                  },
+                  "amount": {
+                    "type": "number",
+                    "format": "double",
+                    "description": "The transaction amount (must be greater than zero, will be normalised based on operation type)",
+                    "minimum": 0.01,
+                    "example": 50.0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Transaction successfully created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                },
+                "examples": {
+                  "purchase": {
+                    "summary": "Purchase transaction (negative amount)",
+                    "value": {
+                      "transaction_id": 1,
+                      "account_id": 1,
+                      "operation_type_id": 1,
+                      "amount": -50.0,
+                      "event_date": "2025-10-31T19:14:22.903146652Z"
+                    }
+                  },
+                  "payment": {
+                    "summary": "Payment transaction (positive amount)",
+                    "value": {
+                      "transaction_id": 2,
+                      "account_id": 1,
+                      "operation_type_id": 4,
+                      "amount": 60.0,
+                      "event_date": "2025-10-31T19:14:25.549146457Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body, amount less than or equal to zero, or invalid operation type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "invalidAmount": {
+                    "summary": "Invalid amount",
+                    "value": {
+                      "error": "amount must be greater than zero"
+                    }
+                  },
+                  "invalidOperationType": {
+                    "summary": "Invalid operation type",
+                    "value": {
+                      "error": "invalid operation type"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "account not found"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "internal server error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Account": {
+        "type": "object",
+        "description": "Represents a customer account with a unique document number",
+        "required": ["account_id", "document_number"],
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unique account identifier",
+            "example": 1
+          },
+          "document_number": {
+            "type": "string",
+            "description": "Unique document number identifying the account owner",
+            "example": "12345678900"
+          }
+        }
+      },
+      "Transaction": {
+        "type": "object",
+        "description": "Represents a financial transaction. Amounts are normalised based on operation type: Purchase/Instalment Purchase/Withdrawal (1,2,3) are stored as negative, Payment (4) is stored as positive.",
+        "required": [
+          "transaction_id",
+          "account_id",
+          "operation_type_id",
+          "amount",
+          "event_date"
+        ],
+        "properties": {
+          "transaction_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unique transaction identifier",
+            "example": 1
+          },
+          "account_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The account this transaction belongs to",
+            "example": 1
+          },
+          "operation_type_id": {
+            "type": "integer",
+            "description": "The type of operation",
+            "enum": [1, 2, 3, 4],
+            "example": 1
+          },
+          "amount": {
+            "type": "number",
+            "format": "double",
+            "description": "The transaction amount (negative for debts, positive for payments)",
+            "example": -50.0
+          },
+          "event_date": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The timestamp when the transaction was created",
+            "example": "2025-10-31T19:14:22.903146652Z"
+          }
+        }
+      },
+      "OperationType": {
+        "type": "integer",
+        "description": "Transaction operation types",
+        "enum": [1, 2, 3, 4],
+        "x-enum-varnames": [
+          "Purchase",
+          "Instalment Purchase",
+          "Withdrawal",
+          "Payment"
+        ],
+        "x-enum-descriptions": [
+          "Purchase - stored as negative amount",
+          "Instalment Purchase - stored as negative amount",
+          "Withdrawal - stored as negative amount",
+          "Payment - stored as positive amount"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "description": "Error response",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Error message describing what went wrong",
+            "example": "account not found"
+          }
+        }
+      }
+    }
+  }
+}

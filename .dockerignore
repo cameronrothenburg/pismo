@@ -1,0 +1,22 @@
+# Binaries
+pismo
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test files
+*_test.go
+
+# Git
+.git
+.gitignore
+
+# Documentation
+README.md
+openapi.json
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
